@@ -74,6 +74,19 @@ android {
         compose = true
         buildConfig = true
     }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all {
+                // Play Store screenshots are only rendered when asked for:
+                // ./gradlew testDebugUnitTest --tests "*StoreScreenshots*" -PstoreScreens=true
+                val storeScreens = project.findProperty("storeScreens")?.toString() == "true"
+                it.systemProperty("storeScreens", storeScreens.toString())
+                if (!storeScreens) it.exclude("**/StoreScreenshots*")
+                it.systemProperty("storeScreensDir", rootProject.file("../play-store/raw-screens").absolutePath)
+            }
+        }
+    }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
     lint {
         // Cleartext is intentional for the private-LAN PC server (see network_security_config.xml).
@@ -121,4 +134,12 @@ dependencies {
 
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     testImplementation("junit:junit:4.13.2")
+    // Play Store screenshots rendered on the JVM (Robolectric), see StoreScreenshotsTest
+    testImplementation("org.robolectric:robolectric:4.16")
+    testImplementation("androidx.test:core-ktx:1.6.1")
+    testImplementation("androidx.test.ext:junit:1.2.1")
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
+

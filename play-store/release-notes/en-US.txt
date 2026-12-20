@@ -1,0 +1,7 @@
+First release of English Coach AI!
+• Private AI speaking tutor that runs on your phone
+• 30-day and 45-day plans: vocabulary, grammar, listening, speaking and a daily test
+• 12 real-life categories and 3 levels, with a placement test
+• Pronunciation, listening and vocabulary practice
+• Progress, streaks and mistake revision
+• Works offline
