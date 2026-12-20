@@ -10,7 +10,8 @@ import com.englishcoach.ai.audio.Speech
 import com.englishcoach.ai.billing.BillingManager
 import com.englishcoach.ai.data.local.AppDatabase
 import com.englishcoach.ai.data.prefs.SettingsStore
-import com.englishcoach.ai.data.remote.LocalAiClient
+import com.englishcoach.ai.ai.ModelManager
+import com.englishcoach.ai.ai.TutorEngine
 import com.englishcoach.ai.data.repository.ConnectionMonitor
 import com.englishcoach.ai.data.repository.LearningRepository
 import com.englishcoach.ai.data.repository.OfflinePackManager
@@ -25,10 +26,11 @@ class AppContainer(app: Application) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val db = Room.databaseBuilder(app, AppDatabase::class.java, "english_coach.db").build()
     val settings = SettingsStore(app)
-    val ai = LocalAiClient(settings)
     val learning = LearningRepository(db)
-    val connection = ConnectionMonitor(app, settings, ai, scope)
-    val billing = BillingManager(app, settings, ai, scope)
+    val connection = ConnectionMonitor(app)
+    val billing = BillingManager(app, settings, scope)
+    val models = ModelManager(app, scope)
+    val tutor = TutorEngine(app, settings, models, billing, scope)
     val ads = AdsManager(app, scope)
     val speech = Speech(app)
     val packs = OfflinePackManager(app, db, speech)
@@ -45,13 +47,15 @@ class EnglishCoachApp : Application() {
         container.scope.launch { container.settings.settings.collectLatest { container.speech.rate = it.speechRate } }
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
-                container.connection.startPolling()
+                container.models.refresh()
                 // Refresh subscription status whenever the app comes back (e.g. connectivity returned).
                 container.scope.launch { container.billing.refresh() }
             }
             override fun onStop(owner: LifecycleOwner) {
-                container.connection.stopPolling()
                 container.speech.stop()
+                container.tutor.speech.cancel()
+                // Free the model's memory while the app is in the background.
+                container.scope.launch { container.tutor.release() }
             }
         })
         // Re-check Play when internet returns.

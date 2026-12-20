@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.englishcoach.ai.data.local.LessonProgressEntity
-import com.englishcoach.ai.data.repository.PcState
+import com.englishcoach.ai.ai.TutorMode
 import com.englishcoach.ai.domain.model.*
 import com.englishcoach.ai.navigation.LocalContainer
 import com.englishcoach.ai.navigation.Routes
@@ -182,7 +182,7 @@ fun ListeningSection(item: ListeningItem, done: Boolean, onDone: () -> Unit) {
 @Composable
 private fun SpeakingSection(nav: NavHostController, lesson: DailyLesson, done: Boolean, onDone: () -> Unit) {
     val c = LocalContainer.current
-    val pc by c.connection.pc.collectAsStateWithLifecycle()
+    val ai by c.tutor.status.collectAsStateWithLifecycle()
     Text("AI speaking", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
     SectionCard {
         Text("Speaking task", style = MaterialTheme.typography.labelLarge)
@@ -196,12 +196,12 @@ private fun SpeakingSection(nav: NavHostController, lesson: DailyLesson, done: B
     PrimaryButton("Speak with the AI tutor", icon = Icons.Default.Mic) {
         nav.navigate(Routes.tutor("lesson", lesson.roleplay.id, lesson.day.toString()))
     }
-    if (pc.state != PcState.CONNECTED) {
-        SectionCard {
+    if (ai.mode != TutorMode.MODEL) {
+        SectionCard(onClick = { nav.navigate(Routes.AI_MODEL) }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.DesktopAccessDisabled, null, tint = Warning)
+                Icon(Icons.Default.Memory, null, tint = Warning)
                 Spacer(Modifier.width(8.dp))
-                Text("Local AI is unavailable. You can still practise offline: read the task aloud, answer in 5–8 sentences, then mark it done.",
+                Text("The basic coach will check common mistakes. Download the free AI model for full conversations – tap to set up.",
                     style = MaterialTheme.typography.bodySmall)
             }
         }

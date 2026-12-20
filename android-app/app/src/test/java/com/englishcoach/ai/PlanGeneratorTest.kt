@@ -1,6 +1,5 @@
 package com.englishcoach.ai
 
-import com.englishcoach.ai.data.remote.LocalAiClient
 import com.englishcoach.ai.domain.content.Categories
 import com.englishcoach.ai.domain.content.Grammar
 import com.englishcoach.ai.domain.content.PlanGenerator
@@ -62,10 +61,4 @@ class PlanGeneratorTest {
         assertEquals(Level.ADVANCED, PlanGenerator.recommendLevel(mapOf(Level.BEGINNER to 4, Level.INTERMEDIATE to 4, Level.ADVANCED to 3)))
     }
 
-    @Test fun onlyPrivateAddressesAllowed() {
-        assertEquals("http://192.168.1.20:8000", LocalAiClient.normalizeUrl("192.168.1.20"))
-        assertEquals("http://10.0.0.5:9000", LocalAiClient.normalizeUrl("http://10.0.0.5:9000/"))
-        assertNull(LocalAiClient.normalizeUrl("8.8.8.8"))
-        assertNull(LocalAiClient.normalizeUrl("example.com"))
-    }
 }

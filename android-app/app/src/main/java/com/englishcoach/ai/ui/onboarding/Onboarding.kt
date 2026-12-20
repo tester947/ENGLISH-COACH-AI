@@ -28,7 +28,7 @@ import com.englishcoach.ai.ui.components.*
 import com.englishcoach.ai.ui.theme.*
 import kotlinx.coroutines.launch
 
-const val PRIVACY_TEXT = """English Coach AI keeps your learning data on your phone. AI features run on your own PC over your private Wi-Fi; no cloud AI service is used. Audio sent to your PC is deleted after transcription unless you choose to save it.
+const val PRIVACY_TEXT = """English Coach AI keeps your learning data on your phone. The AI tutor, speech recognition and voice run on your phone; no cloud AI service is used and your speech is not sent to us. The optional AI model is downloaded once from Hugging Face. Speech recognition uses your phone's built-in Android service.
 
 Google AdMob (free tier) and Google Play Billing (Premium) need internet and are provided by Google under their own privacy policies. Ads are personalised only if you consent.
 
@@ -59,7 +59,7 @@ fun WelcomeScreen(onStart: () -> Unit) {
         listOf(
             Icons.Default.Category to "12 real-life categories",
             Icons.Default.CalendarMonth to "Structured 30-day and 45-day plans",
-            Icons.Default.Mic to "Private AI tutor on your own PC",
+            Icons.Default.Mic to "Private AI tutor that runs on your phone",
             Icons.Default.OfflinePin to "Lessons work offline",
         ).forEach { (icon, text) ->
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {

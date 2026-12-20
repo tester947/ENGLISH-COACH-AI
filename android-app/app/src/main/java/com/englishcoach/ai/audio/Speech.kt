@@ -16,7 +16,7 @@ import kotlin.coroutines.resume
 
 /**
  * Offline audio on the phone: Android's on-device text-to-speech for lesson audio
- * (vocabulary, listening, model answers), plus playback of tutor audio from the PC (Piper).
+ * (vocabulary, listening, model answers), plus playback of downloaded audio packs.
  */
 class Speech(context: Context) {
     private val app = context.applicationContext

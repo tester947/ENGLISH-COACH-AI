@@ -22,10 +22,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
-import com.englishcoach.ai.audio.WavRecorder
-import com.englishcoach.ai.data.remote.EvaluateRequest
-import com.englishcoach.ai.data.remote.EvaluateResponse
-import com.englishcoach.ai.data.repository.PcState
+import com.englishcoach.ai.ai.EvaluateResponse
+import com.englishcoach.ai.ai.SpeechToText
 import com.englishcoach.ai.domain.content.Categories
 import com.englishcoach.ai.domain.model.AccessPolicy
 import com.englishcoach.ai.navigation.LocalContainer
@@ -37,8 +35,8 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 /**
- * Screen 11 – pronunciation practice. Feedback is an estimate based on speech
- * recognition alignment (blueprint 8.3): it is not a complete accent measure.
+ * Screen 11 – pronunciation practice with on-device speech recognition. Feedback is an
+ * estimate based on recognition alignment (blueprint 8.3): it is not a complete accent measure.
  * Free: basic feedback. Premium: detailed word-level feedback.
  */
 @Composable
@@ -47,7 +45,6 @@ fun PronunciationScreen(nav: NavHostController) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val premium by c.billing.isPremium.collectAsStateWithLifecycle()
-    val pc by c.connection.pc.collectAsStateWithLifecycle()
     val settings by c.settings.settings.collectAsStateWithLifecycle(null)
     val phrases = remember(premium, settings?.category) {
         val cats = Categories.all.filter { AccessPolicy.canUseCategory(it, premium) }
@@ -56,32 +53,34 @@ fun PronunciationScreen(nav: NavHostController) {
     }
     var index by remember { mutableIntStateOf(0) }
     val target = phrases.getOrElse(index) { "Hello, how are you?" }
-    val recorder = remember { WavRecorder() }
     var recording by remember { mutableStateOf(false) }
-    var elapsed by remember { mutableLongStateOf(0L) }
-    var busy by remember { mutableStateOf(false) }
+    var partial by remember { mutableStateOf("") }
     var transcript by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<EvaluateResponse?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    val connected = pc.state == PcState.CONNECTED
+    val ai by c.tutor.status.collectAsStateWithLifecycle()
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    val file = remember { File(context.cacheDir, "pron.wav") }
 
-    DisposableEffect(Unit) { onDispose { recorder.cancel(); c.speech.stop() } }
+    DisposableEffect(Unit) { onDispose { c.tutor.speech.cancel(); c.speech.stop() } }
 
-    fun stopAndEvaluate() {
-        scope.launch {
-            recorder.stop(); recording = false; busy = true; error = null
-            try {
-                val t = c.ai.transcribe(file)
-                c.connection.updateUsageRemaining(t.usageSecondsRemaining)
-                transcript = t.text
-                result = c.ai.evaluate(EvaluateRequest(target, t.text, settings?.level ?: "beginner"))
-                c.learning.recordAssessment("pronunciation", "speaking", result!!.score, 100)
-            } catch (e: Exception) {
-                error = e.message ?: "Local AI unavailable"
-            } finally { busy = false; file.delete() }
-        }
+    fun listen() {
+        try { c.tutor.ensureAllowance() } catch (e: Exception) { error = e.message; return }
+        c.speech.stop(); result = null; transcript = null; error = null; partial = ""
+        recording = true
+        c.tutor.speech.start(object : SpeechToText.Listener {
+            override fun onPartial(text: String) { partial = text }
+            override fun onResult(text: String, seconds: Double) {
+                recording = false
+                transcript = text
+                val r = c.tutor.evaluate(target, text)
+                result = r
+                scope.launch {
+                    c.tutor.chargeSpeech(seconds)
+                    c.learning.recordAssessment("pronunciation", "speaking", r.score, 100)
+                }
+            }
+            override fun onError(message: String) { recording = false; error = message }
+        })
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -96,27 +95,23 @@ fun PronunciationScreen(nav: NavHostController) {
                     OutlinedButton(onClick = { c.speech.speak(target, slow = true) }) { Text("Slow") }
                 }
             }
-            if (!connected) {
-                StatusChip("Recording feedback needs your PC (Local AI)", Warning, Icons.Default.DesktopAccessDisabled)
+            if (!ai.speechAvailable) {
+                StatusChip("Speech recognition isn't available on this phone", Warning, Icons.Default.MicOff)
                 Text("You can still listen to the reference and repeat it aloud.", style = MaterialTheme.typography.bodySmall)
             }
             PrimaryButton(
-                if (recording) "Stop (%.1fs)".format(elapsed / 1000f) else "Record",
-                enabled = connected && !busy, icon = if (recording) Icons.Default.Stop else Icons.Default.Mic,
+                if (recording) "Stop" else "Record",
+                enabled = ai.speechAvailable, icon = if (recording) Icons.Default.Stop else Icons.Default.Mic,
             ) {
                 if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                     permission.launch(Manifest.permission.RECORD_AUDIO); return@PrimaryButton
                 }
-                if (recording) stopAndEvaluate() else {
-                    c.speech.stop(); result = null; transcript = null
-                    try {
-                        recorder.start(file, scope, maxMs = 15_000, onAutoStop = { stopAndEvaluate() })
-                        recording = true
-                        scope.launch { while (recorder.isRecording) { elapsed = recorder.elapsedMs; delay(100) } }
-                    } catch (e: Exception) { error = e.message }
-                }
+                if (recording) c.tutor.speech.stop() else listen()
             }
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (recording) {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (partial.isNotBlank()) Text("“$partial”")
+            }
             error?.let { Text(it, color = ErrorRed) }
             result?.let { r ->
                 SectionCard {

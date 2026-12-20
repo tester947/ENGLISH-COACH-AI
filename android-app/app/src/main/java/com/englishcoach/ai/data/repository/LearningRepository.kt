@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** All learning data lives on the phone (Room) so lessons and progress work without the PC. */
+/** All learning data lives on the phone (Room) so lessons and progress work offline. */
 class LearningRepository(private val db: AppDatabase) {
 
     val activePlan: Flow<PlanEntity?> = db.plans().activePlan()

@@ -14,7 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
-import com.englishcoach.ai.data.repository.PcState
+import com.englishcoach.ai.ai.TutorMode
 import com.englishcoach.ai.domain.model.AccessPolicy
 import com.englishcoach.ai.navigation.LocalContainer
 import com.englishcoach.ai.navigation.Routes
@@ -25,35 +25,22 @@ import kotlinx.coroutines.launch
 @Composable
 fun TutorHubScreen(nav: NavHostController) {
     val c = LocalContainer.current
-    val scope = rememberCoroutineScope()
-    val pc by c.connection.pc.collectAsStateWithLifecycle()
+    val ai by c.tutor.status.collectAsStateWithLifecycle()
     val premium by c.billing.isPremium.collectAsStateWithLifecycle()
     val mistakes by c.learning.mistakes.collectAsStateWithLifecycle(emptyList())
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("AI Tutor", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        SectionCard {
+        SectionCard(onClick = { nav.navigate(Routes.AI_MODEL) }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconCircle(Icons.Default.Computer, if (pc.state == PcState.CONNECTED) Success else Warning)
+                IconCircle(Icons.Default.Memory, if (ai.mode == TutorMode.MODEL) Success else Warning)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(when (pc.state) {
-                        PcState.CONNECTED -> "Local AI connected"
-                        PcState.CHECKING -> "Checking your PC…"
-                        PcState.UNAVAILABLE -> "PC not reachable"
-                        PcState.NOT_PAIRED -> "PC not paired"
-                    }, fontWeight = FontWeight.SemiBold)
-                    Text(pc.usage?.let { "${it.secondsRemaining / 60} of ${it.secondsLimit / 60} AI minutes left today" }
-                        ?: "Free: ${AccessPolicy.FREE_AI_MINUTES} min/day · Premium: ${AccessPolicy.PREMIUM_AI_MINUTES} min/day",
+                    Text(if (ai.mode == TutorMode.MODEL) "On-device AI: ${ai.model?.title}" else "Basic coach (no AI model yet)", fontWeight = FontWeight.SemiBold)
+                    Text("${ai.secondsRemaining / 60} of ${ai.secondsLimit / 60} AI minutes left today · works offline",
                         style = MaterialTheme.typography.bodySmall)
                 }
-                if (pc.state == PcState.NOT_PAIRED) TextButton({ nav.navigate(Routes.PROFILE) }) { Text("Pair") }
-                else if (pc.state == PcState.UNAVAILABLE) TextButton({ scope.launch { c.connection.refreshPc() } }) { Text("Retry") }
-            }
-            pc.health?.models?.let { m ->
-                Spacer(Modifier.height(6.dp))
-                Text("Models · LLM: ${m["llm"] ?: "?"} · Speech-to-text: ${m["asr"] ?: "?"} · Voice: ${m["tts"] ?: "?"}",
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton({ nav.navigate(Routes.AI_MODEL) }) { Text(if (ai.mode == TutorMode.MODEL) "Manage" else "Set up") }
             }
         }
         HubItem(Icons.Default.Forum, "Open conversation", "Talk freely; get one correction and a follow-up question each turn.") { nav.navigate(Routes.tutor()) }

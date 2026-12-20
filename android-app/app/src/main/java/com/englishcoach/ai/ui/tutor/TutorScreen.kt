@@ -32,7 +32,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
-import com.englishcoach.ai.data.repository.PcState
+import com.englishcoach.ai.ai.LoadState
+import com.englishcoach.ai.ai.TutorMode
 import com.englishcoach.ai.domain.content.Categories
 import com.englishcoach.ai.domain.model.AccessPolicy
 import com.englishcoach.ai.domain.model.Level
@@ -52,15 +53,15 @@ fun TutorScreen(nav: NavHostController, mode: String, scenarioId: String, lesson
     val scenario = remember(scenarioId) { Categories.all.flatMap { it.roleplays }.firstOrNull { it.id == scenarioId } }
     val lessonId = plan?.let { p -> lessonDay?.let { c.learning.lessonFor(p, it).id } }
     val vm: TutorViewModel = viewModel(key = "tutor-$mode-$scenarioId-$lessonDay") {
-        TutorViewModel(c, context.applicationContext, mode, scenario, lessonId)
+        TutorViewModel(c, mode, scenario, lessonId)
     }
     val state by vm.state.collectAsStateWithLifecycle()
-    val pc by c.connection.pc.collectAsStateWithLifecycle()
+    val ai by c.tutor.status.collectAsStateWithLifecycle()
     val premium by c.billing.isPremium.collectAsStateWithLifecycle()
     var text by remember { mutableStateOf("") }
     var showHints by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
-    val connected = pc.state == PcState.CONNECTED
+    val connected = true
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (!granted) vm.clearError().also { }
@@ -81,23 +82,24 @@ fun TutorScreen(nav: NavHostController, mode: String, scenarioId: String, lesson
             }) { Text("Finish") }
         })
 
-        if (!connected) {
+        if (ai.mode != TutorMode.MODEL || ai.load == LoadState.ERROR) {
             Surface(color = Warning.copy(alpha = 0.12f)) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.DesktopAccessDisabled, null, tint = Warning)
+                    Icon(Icons.Default.Memory, null, tint = Warning)
                     Spacer(Modifier.width(8.dp))
-                    Text(if (pc.state == PcState.NOT_PAIRED) "Pair your PC to use the AI tutor." else "Local AI unavailable – PC not reachable. Offline lessons still work.",
+                    Text(ai.loadError ?: "Basic coach: checks common mistakes. Download the free AI model for full conversations.",
                         Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = { if (pc.state == PcState.NOT_PAIRED) nav.navigate(Routes.PROFILE) else scope.launch { c.connection.refreshPc() } }) {
-                        Text(if (pc.state == PcState.NOT_PAIRED) "Pair" else "Retry")
-                    }
+                    TextButton(onClick = { nav.navigate(Routes.AI_MODEL) }) { Text("Set up") }
                 }
             }
-        } else pc.usage?.let { u ->
-            Text("AI time left today: ${u.secondsRemaining / 60} min ${u.secondsRemaining % 60} s",
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else if (ai.load == LoadState.LOADING) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            Text("Loading the AI tutor on your phone (first time can take ~10 s)…",
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium)
         }
+        Text("AI time left today: ${ai.secondsRemaining / 60} min ${ai.secondsRemaining % 60} s",
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         if (scenario == null && mode == "tutor") TopicPicker(vm, premium)
 
@@ -143,7 +145,8 @@ fun TutorScreen(nav: NavHostController, mode: String, scenarioId: String, lesson
         Surface(shadowElevation = 6.dp) {
             Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (state.recording) {
-                    Text("Recording… %.1fs / 30s".format(state.elapsedMs / 1000f), color = ErrorRed, fontWeight = FontWeight.SemiBold)
+                    Text("Listening… %.0fs".format(state.elapsedMs / 1000f), color = ErrorRed, fontWeight = FontWeight.SemiBold)
+                    if (state.partial.isNotBlank()) Text("“${state.partial}”", style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(6.dp))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -159,7 +162,7 @@ fun TutorScreen(nav: NavHostController, mode: String, scenarioId: String, lesson
                     } else {
                         MicButton(
                             recording = state.recording, level = state.level,
-                            enabled = connected && !state.busy && !state.finished,
+                            enabled = ai.speechAvailable && !state.busy && !state.finished,
                             onToggle = {
                                 if (!hasMic()) permission.launch(Manifest.permission.RECORD_AUDIO)
                                 else if (state.recording) vm.stopRecording() else vm.startRecording()
@@ -167,7 +170,8 @@ fun TutorScreen(nav: NavHostController, mode: String, scenarioId: String, lesson
                         )
                     }
                 }
-                Text(if (state.recording) "Tap to stop and send" else "Tap the mic, speak one turn, tap again",
+                Text(if (!ai.speechAvailable) "Speech recognition isn't available on this phone – type instead"
+                    else if (state.recording) "Tap to stop and send" else "Tap the mic and speak – it stops when you pause",
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

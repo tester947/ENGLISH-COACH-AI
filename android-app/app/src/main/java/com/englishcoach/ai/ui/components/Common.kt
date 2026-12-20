@@ -19,7 +19,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.englishcoach.ai.data.repository.PcState
+import com.englishcoach.ai.ai.AiStatus
+import com.englishcoach.ai.ai.LoadState
+import com.englishcoach.ai.ai.TutorMode
 import com.englishcoach.ai.domain.model.QuizQuestion
 import com.englishcoach.ai.ui.theme.*
 
@@ -67,16 +69,15 @@ fun StatusChip(text: String, color: Color, icon: ImageVector) {
     }
 }
 
-/** Always distinguishes offline lessons from local AI (blueprint 6.2). */
+/** Shows that lessons and the AI tutor both work offline, and what AI mode is active. */
 @Composable
-fun ConnectionStatusRow(pcState: PcState, internet: Boolean) {
+fun ConnectionStatusRow(ai: AiStatus, internet: Boolean) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        StatusChip("Offline lessons available", Success, Icons.Default.OfflinePin)
-        when (pcState) {
-            PcState.CONNECTED -> StatusChip("Local AI connected", Success, Icons.Default.Computer)
-            PcState.CHECKING -> StatusChip("Checking PC…", Warning, Icons.Default.Sync)
-            PcState.UNAVAILABLE -> StatusChip("PC disconnected", Warning, Icons.Default.DesktopAccessDisabled)
-            PcState.NOT_PAIRED -> StatusChip("PC not paired", Warning, Icons.Default.LinkOff)
+        StatusChip("Offline lessons ready", Success, Icons.Default.OfflinePin)
+        when {
+            ai.mode == TutorMode.MODEL && ai.load == LoadState.LOADING -> StatusChip("AI tutor loading…", Warning, Icons.Default.Sync)
+            ai.mode == TutorMode.MODEL -> StatusChip("On-device AI ready", Success, Icons.Default.Memory)
+            else -> StatusChip("Basic coach (no AI model)", Warning, Icons.Default.Memory)
         }
     }
     if (!internet) {

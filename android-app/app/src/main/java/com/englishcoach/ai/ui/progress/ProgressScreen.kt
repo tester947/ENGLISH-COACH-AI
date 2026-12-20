@@ -29,7 +29,7 @@ import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
 
-/** Screen 15 – rendered entirely from local data, works without the PC. */
+/** Screen 15 – rendered entirely from local data, works offline. */
 @Composable
 fun ProgressScreen(nav: NavHostController) {
     val c = LocalContainer.current

@@ -7,8 +7,6 @@ import android.util.Log
 import com.android.billingclient.api.*
 import com.englishcoach.ai.BuildConfig
 import com.englishcoach.ai.data.prefs.SettingsStore
-import com.englishcoach.ai.data.remote.EntitlementRequest
-import com.englishcoach.ai.data.remote.LocalAiClient
 import com.englishcoach.ai.domain.model.Entitlement
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -37,7 +35,6 @@ sealed interface BillingEvent {
 class BillingManager(
     private val context: Context,
     private val settings: SettingsStore,
-    private val aiClient: LocalAiClient,
     private val scope: CoroutineScope,
 ) : PurchasesUpdatedListener {
 
@@ -220,15 +217,11 @@ class BillingManager(
 
     private suspend fun grant(premium: Boolean, state: String, token: String?) {
         settings.saveEntitlement(Entitlement(premium, state, System.currentTimeMillis()))
-        // Tell the PC server so it applies the Premium AI allowance (best effort, LAN only).
-        runCatching {
-            aiClient.reportEntitlement(EntitlementRequest(premium, productId, token, context.packageName))
-        }
     }
 
     private fun verifySignature(json: String, signature: String): Boolean {
         val key = BuildConfig.PLAY_LICENSE_KEY
-        if (key.isBlank()) return true // Not configured: rely on Play + optional server verification.
+        if (key.isBlank()) return true // Not configured: rely on Google Play's own checks.
         return try {
             val pub = KeyFactory.getInstance("RSA").generatePublic(X509EncodedKeySpec(Base64.decode(key, Base64.DEFAULT)))
             Signature.getInstance("SHA1withRSA").run {

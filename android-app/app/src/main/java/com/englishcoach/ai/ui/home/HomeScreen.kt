@@ -38,7 +38,7 @@ fun HomeScreen(nav: NavHostController) {
     val progress by remember(plan?.planKey) { plan?.let { c.learning.progressFor(it.planKey) } ?: flowOf(emptyList()) }
         .collectAsStateWithLifecycle(emptyList())
     val streak by c.learning.streak().collectAsStateWithLifecycle(0)
-    val pc by c.connection.pc.collectAsStateWithLifecycle()
+    val ai by c.tutor.status.collectAsStateWithLifecycle()
     val internet by c.connection.internet.collectAsStateWithLifecycle()
     val premium by c.billing.isPremium.collectAsStateWithLifecycle()
     val adsReady by c.ads.sdkReady.collectAsStateWithLifecycle()
@@ -53,7 +53,7 @@ fun HomeScreen(nav: NavHostController) {
                 }
                 if (premium) StatusChip("Premium", Color(0xFF8A6500), Icons.Default.WorkspacePremium)
             }
-            ConnectionStatusRow(pc.state, internet)
+            ConnectionStatusRow(ai, internet)
 
             val p = plan
             if (p == null) {
@@ -69,9 +69,7 @@ fun HomeScreen(nav: NavHostController) {
                 StatTile(Modifier.weight(1f), Icons.Default.LocalFireDepartment, "$streak day${if (streak == 1) "" else "s"}", "Streak", Color(0xFFFF7A00))
                 val done = progress.count { it.isComplete }
                 StatTile(Modifier.weight(1f), Icons.Default.TaskAlt, "$done/${plan?.durationDays ?: 0}", "Days done", Success)
-                val usage = pc.usage
-                StatTile(Modifier.weight(1f), Icons.Default.Timer,
-                    if (usage != null) "${usage.secondsRemaining / 60}m" else "–", "AI left today", BrightBlue)
+                StatTile(Modifier.weight(1f), Icons.Default.Timer, "${ai.secondsRemaining / 60}m", "AI left today", BrightBlue)
             }
 
             Text("Practice", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -96,6 +94,19 @@ fun HomeScreen(nav: NavHostController) {
                             Text("Mistake revision", fontWeight = FontWeight.SemiBold)
                             Text(if (due > 0) "$due mistake${if (due == 1) "" else "s"} ready to review" else "Review your saved corrections",
                                 style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+
+            if (ai.model == null) {
+                SectionCard(onClick = { nav.navigate(Routes.AI_MODEL) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconCircle(Icons.Default.Memory, BrightBlue)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Set up the offline AI tutor", fontWeight = FontWeight.Bold)
+                            Text("Download a free AI model once (Wi-Fi). Then the tutor works without internet.", style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }

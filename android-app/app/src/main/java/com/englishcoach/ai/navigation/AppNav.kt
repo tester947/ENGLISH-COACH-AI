@@ -16,6 +16,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.*
 import androidx.navigation.navArgument
 import com.englishcoach.ai.AppContainer
+import com.englishcoach.ai.ui.aimodel.AiModelScreen
 import com.englishcoach.ai.ui.assessment.DailyTestScreen
 import com.englishcoach.ai.ui.categories.CategoriesScreen
 import com.englishcoach.ai.ui.downloads.DownloadsScreen
@@ -62,6 +63,7 @@ object Routes {
     const val DOWNLOADS = "downloads"
     const val BONUS = "bonus"
     const val GRAMMAR = "grammar"
+    const val AI_MODEL = "ai_model"
 
     fun level(category: String) = "level/$category"
     fun plan(category: String, level: String) = "plan/$category/$level"
@@ -150,6 +152,7 @@ fun AppNav(startOnboarding: Boolean) {
                 composable(Routes.DOWNLOADS) { DownloadsScreen(nav) }
                 composable(Routes.BONUS) { BonusPracticeScreen(nav) }
                 composable(Routes.GRAMMAR) { GrammarLibraryScreen(nav) }
+                composable(Routes.AI_MODEL) { AiModelScreen(nav) }
             }
         }
     }

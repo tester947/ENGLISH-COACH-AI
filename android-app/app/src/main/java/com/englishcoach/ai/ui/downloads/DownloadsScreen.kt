@@ -15,7 +15,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
-import com.englishcoach.ai.data.repository.PcState
 import com.englishcoach.ai.domain.content.Categories
 import com.englishcoach.ai.domain.model.AccessPolicy
 import com.englishcoach.ai.navigation.LocalContainer
@@ -33,7 +32,7 @@ fun DownloadsScreen(nav: NavHostController) {
     val premium by c.billing.isPremium.collectAsStateWithLifecycle()
     val downloads by c.packs.downloads.collectAsStateWithLifecycle(emptyList())
     val progress by c.packs.progress.collectAsStateWithLifecycle()
-    val pc by c.connection.pc.collectAsStateWithLifecycle()
+    val ai by c.tutor.status.collectAsStateWithLifecycle()
     var refresh by remember { mutableIntStateOf(0) }
     val used = remember(downloads, refresh) { c.packs.totalBytes() }
     val free = remember(downloads, refresh) { c.packs.freeBytes() }
@@ -53,12 +52,11 @@ fun DownloadsScreen(nav: NavHostController) {
             }
             item {
                 SectionCard {
-                    Text("Server connection", fontWeight = FontWeight.Bold)
-                    Text(when (pc.state) {
-                        PcState.CONNECTED -> "Local AI PC connected"
-                        PcState.NOT_PAIRED -> "PC not paired – offline content still works"
-                        else -> "PC not reachable – offline content still works"
-                    }, style = MaterialTheme.typography.bodySmall)
+                    Text("AI tutor model", fontWeight = FontWeight.Bold)
+                    val m = ai.model
+                    Text(if (m != null) "${m.title} is on this phone (${Formatter.formatShortFileSize(context, m.sizeBytes)})"
+                        else "Not downloaded. The basic coach works offline until you add one.", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { nav.navigate(Routes.AI_MODEL) }) { Text("Manage AI model") }
                 }
             }
             items(Categories.all, key = { it.slug }) { cat ->

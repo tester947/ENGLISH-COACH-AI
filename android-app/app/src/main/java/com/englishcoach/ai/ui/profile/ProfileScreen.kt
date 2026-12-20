@@ -15,14 +15,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.englishcoach.ai.BuildConfig
-import com.englishcoach.ai.data.remote.LocalAiClient
-import com.englishcoach.ai.data.repository.PcState
+import com.englishcoach.ai.ai.TutorMode
 import com.englishcoach.ai.domain.content.Categories
 import com.englishcoach.ai.domain.model.Level
 import com.englishcoach.ai.navigation.LocalContainer
@@ -45,9 +42,8 @@ fun ProfileScreen(nav: NavHostController) {
     val settings by c.settings.settings.collectAsStateWithLifecycle(null)
     val plan by c.learning.activePlan.collectAsStateWithLifecycle(null)
     val premium by c.billing.isPremium.collectAsStateWithLifecycle()
-    val pc by c.connection.pc.collectAsStateWithLifecycle()
+    val ai by c.tutor.status.collectAsStateWithLifecycle()
     val privacyRequired by c.ads.privacyOptionsRequired.collectAsStateWithLifecycle()
-    var showPair by remember { mutableStateOf(false) }
     var editName by remember { mutableStateOf(false) }
     var dialog by remember { mutableStateOf<Pair<String, String>?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -72,43 +68,21 @@ fun ProfileScreen(nav: NavHostController) {
             }
         }
 
-        Header("Local PC pairing")
-        SectionCard {
+        Header("AI tutor")
+        SectionCard(onClick = { nav.navigate(Routes.AI_MODEL) }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconCircle(Icons.Default.Computer, if (pc.state == PcState.CONNECTED) Success else Warning)
+                IconCircle(Icons.Default.Memory, if (ai.mode == TutorMode.MODEL) Success else Warning)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(when (pc.state) {
-                        PcState.CONNECTED -> "Connected"
-                        PcState.CHECKING -> "Checking…"
-                        PcState.UNAVAILABLE -> "Paired, but PC not reachable"
-                        PcState.NOT_PAIRED -> "Not paired"
-                    }, fontWeight = FontWeight.SemiBold)
-                    if (s.serverUrl.isNotBlank()) Text(s.serverUrl, style = MaterialTheme.typography.bodySmall)
+                    Text(if (ai.mode == TutorMode.MODEL) "On-device AI: ${ai.model?.title}" else "Basic coach (no AI model yet)", fontWeight = FontWeight.SemiBold)
+                    Text("Runs on this phone. No internet or server needed.", style = MaterialTheme.typography.bodySmall)
                 }
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { showPair = true }) { Text(if (pc.state == PcState.NOT_PAIRED) "Pair PC" else "Re-pair") }
-                if (pc.state != PcState.NOT_PAIRED) {
-                    OutlinedButton(onClick = { scope.launch { c.connection.refreshPc() } }) { Text("Test") }
-                    TextButton(onClick = {
-                        scope.launch { c.settings.deviceToken = null; c.settings.setServerUrl(""); c.connection.refreshPc() }
-                    }) { Text("Unpair") }
-                }
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
             }
         }
 
-        Header("AI voice & display")
+        Header("Voice & display")
         SectionCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Tutor voice from PC (Piper)")
-                    Text("Off = use this phone's voice", style = MaterialTheme.typography.bodySmall)
-                }
-                Switch(s.tutorVoiceFromPc, { v -> scope.launch { c.settings.setPcVoice(v) } })
-            }
-            Spacer(Modifier.height(8.dp))
             Text("Speech speed: ${"%.1f".format(s.speechRate)}x")
             Slider(s.speechRate, { v -> scope.launch { c.settings.setSpeechRate(v) } }, valueRange = 0.5f..1.5f, steps = 9)
             Text("Text size: ${(s.textScale * 100).toInt()}%")
@@ -145,7 +119,6 @@ fun ProfileScreen(nav: NavHostController) {
         Text("English Coach AI v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
-    if (showPair) PairDialog(initialUrl = s.serverUrl, onDismiss = { showPair = false })
     if (editName) {
         var name by remember { mutableStateOf(s.displayName) }
         AlertDialog(onDismissRequest = { editName = false }, title = { Text("Your name") },
@@ -160,12 +133,11 @@ fun ProfileScreen(nav: NavHostController) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Delete all learning data?") },
-            text = { Text("This permanently deletes your progress, saved transcripts, mistakes and downloads on this phone, and your usage history on your paired PC. Your Premium subscription is not affected.") },
+            text = { Text("This permanently deletes your progress, saved transcripts, mistakes and downloads on this phone. Your Premium subscription is not affected.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
                     scope.launch {
-                        runCatching { c.ai.deleteServerData() }
                         Categories.all.forEach { c.packs.delete(it.slug) }
                         c.learning.deleteAllLearningData()
                         c.settings.clearAll()
@@ -175,54 +147,6 @@ fun ProfileScreen(nav: NavHostController) {
             dismissButton = { TextButton({ confirmDelete = false }) { Text("Cancel") } },
         )
     }
-}
-
-@Composable
-private fun PairDialog(initialUrl: String, onDismiss: () -> Unit) {
-    val c = LocalContainer.current
-    val scope = rememberCoroutineScope()
-    var address by remember { mutableStateOf(initialUrl.removePrefix("http://")) }
-    var code by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("Pair with your PC") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("1. Start the English Coach server on your PC.\n2. Open its admin page and click \"New pairing code\".\n3. Enter the address and code shown there.",
-                    style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(address, { address = it.trim() }, label = { Text("PC address, e.g. 192.168.1.20:8000") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-                OutlinedTextField(code, { code = it.filter(Char::isLetterOrDigit).take(8).uppercase() }, label = { Text("Pairing code") }, singleLine = true)
-                error?.let { Text(it, color = ErrorRed, style = MaterialTheme.typography.bodySmall) }
-                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = !busy && address.isNotBlank() && code.length >= 4, onClick = {
-                val url = LocalAiClient.normalizeUrl(address)
-                if (url == null) { error = "Enter a private network address (for example 192.168.x.x). Public internet addresses are not allowed."; return@TextButton }
-                busy = true; error = null
-                scope.launch {
-                    try {
-                        c.ai.health(url)
-                        val r = c.ai.pair(url, code)
-                        c.settings.deviceToken = r.token
-                        c.settings.setServerUrl(url)
-                        c.connection.refreshPc()
-                        // Share current entitlement so the PC applies the right allowance.
-                        c.billing.refresh()
-                        onDismiss()
-                    } catch (e: Exception) {
-                        error = e.message?.let { m -> if (m.contains("failed to connect", true) || m.contains("timeout", true)) "Can't reach $url. Is the PC on the same Wi-Fi and the server running?" else m }
-                            ?: "Pairing failed"
-                    } finally { busy = false }
-                }
-            }) { Text("Pair") }
-        },
-        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("Cancel") } },
-    )
 }
 
 private suspend fun exportJson(c: com.englishcoach.ai.AppContainer): String {
@@ -246,7 +170,7 @@ private suspend fun exportJson(c: com.englishcoach.ai.AppContainer): String {
         } }))
         put("vocabulary", JsonArray(vocab.map { v -> buildJsonObject { put("word", v.word); put("status", v.status); put("favourite", v.favourite) } }))
     }
-    return Json { prettyPrint = true }.encodeToString(JsonObject.serializer(), obj)
+    return prettyJson.encodeToString(JsonObject.serializer(), obj)
 }
 
 @Composable
@@ -266,3 +190,5 @@ private fun Row2(icon: ImageVector, title: String, subtitle: String, onClick: ()
         }
     }
 }
+
+private val prettyJson = Json { prettyPrint = true }
