@@ -90,7 +90,7 @@ Keep it and its passwords safe; never commit it.
 
 1. **AdMob**: create the app + 3 ad units and set the `ADMOB_*` variables above. Set up the consent
    message in AdMob → Privacy & messaging.
-2. **Play Console**: create the app with package `com.englishcoach.ai`, create subscription
+2. **Play Console**: create the app with package `com.englishcoachai.learn` (already done; the Kotlin code package stays `com.englishcoach.ai`), create subscription
    **`premium_monthly`** with one **monthly auto-renewing base plan at ₹33**. Add licence testers.
    Billing only works for builds installed from Play (an internal testing track is fine).
 3. **Signing**: set the keystore secrets, run the workflow, upload `app-release.aab` from the artifacts.

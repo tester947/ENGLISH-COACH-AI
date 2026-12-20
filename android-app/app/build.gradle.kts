@@ -24,7 +24,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.englishcoach.ai"
+        applicationId = "com.englishcoachai.learn" // Play Console package (com.englishcoach.ai was taken); code package stays com.englishcoach.ai
         minSdk = 24
         targetSdk = 36
         versionCode = prop("VERSION_CODE", "1").toInt()
