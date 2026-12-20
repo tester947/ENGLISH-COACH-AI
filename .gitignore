@@ -16,3 +16,4 @@ local-server/.env
 __pycache__/
 .pytest_cache/
 *.pyc
+play-store/tools/.cache/

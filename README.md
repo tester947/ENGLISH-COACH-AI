@@ -49,6 +49,12 @@ minutes/day, all downloads, no ads.
   completed lesson** (at most every 2nd lesson and 4 minutes apart), **rewarded** ad for an optional
   extra practice set. No ads in tutor, listening or tests; ads hidden for Premium and when offline.
 
+## Publishing on Google Play
+
+Store listing text, app icon, feature graphic, phone screenshots, release notes, privacy policy and
+suggested answers for every Play Console form are in [`play-store/`](play-store/README.md). Every build
+also attaches them as the **play-store-listing** artifact.
+
 ## Building with GitHub Actions
 
 Every push and pull request runs `.github/workflows/android-build.yml`: unit tests, lint, debug APK,

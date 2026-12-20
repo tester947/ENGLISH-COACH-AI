@@ -1,0 +1,39 @@
+name: Play Store assets
+
+# Re-renders the Play Store screenshots from the app's real screens and rebuilds the
+# icon / feature graphic. Run it by hand after UI changes (Actions → Play Store assets → Run workflow),
+# then download the play-store-listing artifact (or commit the files it produced).
+on:
+  workflow_dispatch:
+
+jobs:
+  assets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Render screenshots (Robolectric)
+        working-directory: android-app
+        run: ./gradlew --stacktrace testDebugUnitTest --tests "*StoreScreenshots*" -PstoreScreens=true
+
+      - name: Build graphics and framed screenshots
+        run: |
+          pip install pillow
+          python3 play-store/tools/make_assets.py
+
+      - name: Upload Play Store listing
+        uses: actions/upload-artifact@v4
+        with:
+          name: play-store-listing
+          path: |
+            play-store/
+            docs/privacy-policy.html
+            !play-store/tools/**
